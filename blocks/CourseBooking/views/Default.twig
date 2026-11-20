@@ -63,7 +63,7 @@ fields:
           <p><button class="events-button events-button--secondary" type="submit">{{ t('Apply') }}</button></p>
         </form>
       {% endif %}
-      <form class="events-booking__form" method="post" action="/_events/booking">
+      <form class="events-booking__form" method="post" action="/_events/booking" data-events-booking>
         {% for name, value in hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
         <fieldset class="events-booking__group">
           <legend>{{ t('Your details') }}</legend>
@@ -100,9 +100,10 @@ fields:
           {% set attendee = values.attendees[index] ?? {} %}
           <fieldset class="events-booking__group">
             <legend>{{ count > 1 ? t('Attendee {number}', {number: index + 1}) : t('Attendee') }}</legend>
-            {% if index == 0 %}<p class="events-booking__hint">{{ t('Leave the names empty if you take part yourself.') }}</p>{% endif %}
-            {{ _self.input('attendees[' ~ index ~ '][firstName]', t('First name'), values, errors, {key: 'attendees/' ~ index ~ '/firstName', value: attendee.firstName ?? '', max: 100, required: index > 0}) }}
-            {{ _self.input('attendees[' ~ index ~ '][lastName]', t('Last name'), values, errors, {key: 'attendees/' ~ index ~ '/lastName', value: attendee.lastName ?? '', max: 100, required: index > 0}) }}
+            {# The first attendee starts as the person who books; a script copies the names until someone changes them here. #}
+            {% if index == 0 %}<p class="events-booking__hint">{{ t('Your name is filled in here. Change it if someone else takes part.') }}</p>{% endif %}
+            {{ _self.input('attendees[' ~ index ~ '][firstName]', t('First name'), values, errors, {key: 'attendees/' ~ index ~ '/firstName', value: (attendee.firstName ?? '') ?: (index == 0 ? booker.firstName ?? '' : ''), max: 100, required: true}) }}
+            {{ _self.input('attendees[' ~ index ~ '][lastName]', t('Last name'), values, errors, {key: 'attendees/' ~ index ~ '/lastName', value: (attendee.lastName ?? '') ?: (index == 0 ? booker.lastName ?? '' : ''), max: 100, required: true}) }}
             {{ _self.input('attendees[' ~ index ~ '][dateOfBirth]', t('Date of birth'), values, errors, {key: 'attendees/' ~ index ~ '/dateOfBirth', value: attendee.dateOfBirth ?? '', type: 'date', required: birth}) }}
           </fieldset>
         {% endfor %}

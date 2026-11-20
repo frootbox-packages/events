@@ -137,7 +137,7 @@ Categories of the events: Kategorien der Termine
 "City": "Ort"
 "Attendee {number}": "Teilnehmer {number}"
 "Attendee": "Teilnehmer"
-"Leave the names empty if you take part yourself.": "Lass die Namen leer, wenn Du selbst teilnimmst."
+"Your name is filled in here. Change it if someone else takes part.": "Hier steht Dein Name. Ändere ihn, wenn jemand anderes teilnimmt."
 "Date of birth": "Geburtsdatum"
 "Further details": "Weitere Angaben"
 "Please choose": "Bitte wählen"

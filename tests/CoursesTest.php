@@ -169,6 +169,8 @@ final class CoursesTest extends CoursesTestCase
         self::assertStringContainsString('Bitte stimme „Verbindliche Anmeldung“ zu.', $html);
         self::assertMatchesRegularExpression('~name="booker\[city\]" type="text" value=""[^>]*required[^>]*aria-invalid="true"~', $html);
         self::assertStringContainsString('value="Kreuzweg"', $html, 'The entries stay.');
+        self::assertMatchesRegularExpression('~name="attendees\[0\]\[firstName\]" type="text" value="Anna"[^>]*required~', $html, 'The first attendee starts as the person who books.');
+        self::assertMatchesRegularExpression('~name="attendees\[0\]\[lastName\]" type="text" value="Weber"[^>]*required~', $html);
     }
 
     public function testMoreAttendeesThanFreeSeatsOrAnOldPriceBookNothing(): void

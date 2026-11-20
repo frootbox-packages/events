@@ -2,7 +2,6 @@
 # only those that differ from de.yaml (decisions 0316, 0351).
 "Please choose a date of a course first.": "Bitte wählen Sie zuerst einen Kurstermin."
 "Your details": "Ihre Angaben"
-"Leave the names empty if you take part yourself.": "Lassen Sie die Namen leer, wenn Sie selbst teilnehmen."
 "Please also note:": "Bitte beachten Sie auch:"
 "Please check your entries.": "Bitte prüfen Sie Ihre Angaben."
 "Thank you for your booking {number}. A confirmation is on its way by email.": "Vielen Dank für Ihre Anmeldung {number}. Eine Bestätigung kommt per E-Mail."
@@ -17,3 +16,4 @@
 "Please write at most {count} characters.": "Bitte schreiben Sie höchstens {count} Zeichen."
 "The price has changed meanwhile. Please check the booking and send it again.": "Der Preis hat sich inzwischen geändert. Bitte prüfen Sie die Anmeldung und schicken Sie sie noch einmal ab."
 "The courses cannot be reached right now. Please try again in a moment.": "Die Kurse sind gerade nicht erreichbar. Bitte versuchen Sie es gleich noch einmal."
+"Your name is filled in here. Change it if someone else takes part.": "Hier steht Ihr Name. Ändern Sie ihn, wenn jemand anderes teilnimmt."
