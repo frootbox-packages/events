@@ -8,7 +8,7 @@ options:
   channel: { type: choice, label: Channel, source: frootbox/events/channel.choices, default: '', description: "Which channel of the provider of courses. A channel only with password shows only on a page with a password." }
   attendees: { type: boolean, label: Names of the attendees, default: false, description: "Shows who is booked below each date, only on a page with a password." }
   facts: { type: boolean, label: Price and attendees, default: true }
-  count: { type: number, label: Number of dates, default: 6, min: 1, max: 20 }
+  count: { type: number, label: Number of dates, default: 6, min: 1, max: 100 }
 fields:
   title: { type: headline, label: Heading, optional: true, maxLength: 100, placeholder: "Course" }
   subtitle: { type: headline, label: Below the heading, optional: true, maxLength: 100 }

@@ -33,6 +33,9 @@ use Frootbox\Events\Courses\Provider\NotFound;
  */
 final readonly class CourseDates implements BlockController
 {
+    /** The most dates at once, as many as date.list gives, e.g. all dates of the course. */
+    private const int MOST = 100;
+
     public function __construct(
         private Courses $courses,
         private CourseRendering $rendering,
@@ -45,7 +48,7 @@ final readonly class CourseDates implements BlockController
     {
         $id = \is_string($context->options['course'] ?? null) ? $context->options['course'] : '';
         $channel = \is_string($context->options['channel'] ?? null) ? $context->options['channel'] : '';
-        $count = max(1, min(20, is_numeric($context->options['count'] ?? null) ? (int) $context->options['count'] : 6));
+        $count = max(1, min(self::MOST, is_numeric($context->options['count'] ?? null) ? (int) $context->options['count'] : 6));
         $base = ['editing' => $this->editMode->active(), 'facts' => false !== ($context->options['facts'] ?? true)];
 
         if (!$this->courses->connected()) {

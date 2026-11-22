@@ -92,6 +92,17 @@ final class CoursesTest extends CoursesTestCase
         self::assertSame(['20', '10'], self::linkedDates($this->visit('/alle')));
     }
 
+    public function testACourseMayListAllItsDates(): void
+    {
+        for ($day = 20; $day < 45; ++$day) {
+            FakeCourses::$dates[(string) $day] = FakeCourses::make((string) $day, '+' . $day . ' days 09:00', 5);
+        }
+
+        $this->published($this->start, 'Alle Termine', [['block' => 'frootbox/events/CourseDates', 'options' => ['course' => '2', 'count' => 100]]]);
+
+        self::assertCount(27, self::linkedDates($this->visit('/alle-termine')), 'Every bookable date, not only twenty.');
+    }
+
     public function testACourseTheChannelNoLongerShowsIsLeftOut(): void
     {
         // The category of course 2 was taken out of the channel at the provider
