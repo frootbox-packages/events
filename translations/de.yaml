@@ -158,6 +158,7 @@ Categories of the events: Kategorien der Termine
 "Please enter an email address, e.g. name@example.com.": "Bitte gib eine E-Mail-Adresse ein, z. B. name@example.com."
 "Please enter a phone number.": "Bitte gib eine Telefonnummer ein."
 "Please enter a date.": "Bitte gib ein Datum ein."
+"Please enter a number.": "Bitte gib eine Zahl ein."
 "Please choose one of the options.": "Bitte wähle eine der Möglichkeiten."
 "Please check this box.": "Bitte setze diesen Haken."
 "Please write at most {count} characters.": "Bitte schreib höchstens {count} Zeichen."

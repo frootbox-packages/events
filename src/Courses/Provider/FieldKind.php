@@ -16,4 +16,9 @@ enum FieldKind: string
     case Checkbox = 'checkbox';
     case Text = 'text';
     case Choice = 'choice';
+    case Textarea = 'textarea';
+    case Number = 'number';
+    case Date = 'date';
+    case Email = 'email';
+    case Phone = 'phone';
 }

@@ -26,6 +26,7 @@ use Frootbox\Events\Courses\Provider\BookingState;
 use Frootbox\Events\Courses\Provider\Channel;
 use Frootbox\Events\Courses\Provider\CourseDate;
 use Frootbox\Events\Courses\Provider\Detail;
+use Frootbox\Events\Courses\Provider\Field;
 use Frootbox\Events\Courses\Provider\FieldKind;
 use Frootbox\Events\Courses\Provider\FieldOption;
 use Frootbox\Events\Courses\Provider\Salutation;
@@ -57,7 +58,7 @@ final readonly class PlaceBooking implements Action
         public string $date,
         #[Description('The person who books and gets the invoice: firstName, lastName, email, salutation (mr, ms, diverse), company, street, houseNumber, addition, postalCode, city, country, phone')]
         public array $booker,
-        #[Description('The attendees, each with firstName, lastName and dateOfBirth (YYYY-MM-DD); without names the first is the person who books')]
+        #[Description('The attendees, each with firstName, lastName, dateOfBirth (YYYY-MM-DD) and fields, the answers to the attendee fields of the date by key; without names the first is the person who books')]
         public array $attendees,
         #[Description('The total gross in cents the person saw; if it changed meanwhile, nothing is booked')]
         public int $expectedGross,
@@ -89,7 +90,7 @@ final readonly class PlaceBooking implements Action
         $errors = [];
         $booker = $this->booker($channel, $errors);
         $attendees = $this->attendees($channel, $date, $booker, $errors);
-        $fields = $this->answers($date, $errors);
+        $fields = $this->answers($date->fields, $this->fields, '/fields/', $errors);
         $consents = $this->agreed($channel, $errors);
 
         if ([] !== $errors) {
@@ -194,7 +195,8 @@ final readonly class PlaceBooking implements Action
                 }
             }
 
-            $attendees[] = new Attendee($first ?? '', $last ?? '', $this->birth($row, $pointer . 'dateOfBirth', $channel->requires(Detail::DateOfBirth), $errors));
+            $answers = $this->answers($date->attendeeFields, \is_array($row['fields'] ?? null) ? $row['fields'] : [], $pointer . 'fields/', $errors);
+            $attendees[] = new Attendee($first ?? '', $last ?? '', $this->birth($row, $pointer . 'dateOfBirth', $channel->requires(Detail::DateOfBirth), $errors), $answers);
         }
 
         return $attendees;
@@ -228,25 +230,29 @@ final readonly class PlaceBooking implements Action
     }
 
     /**
-     * The answers to the fields the date asks for; other keys are left out.
+     * The answers to fields the date asks for, once per booking or of an
+     * attendee; other keys are left out. Numbers come with a point, dates
+     * as YYYY-MM-DD.
      *
+     * @param list<Field>            $fields
+     * @param array<mixed>           $input
      * @param array<string, Message> $errors
      *
      * @return array<string, bool|string>
      */
-    private function answers(CourseDate $date, array &$errors): array
+    private function answers(array $fields, array $input, string $pointer, array &$errors): array
     {
         $answers = [];
 
-        foreach ($date->fields as $field) {
-            $pointer = '/fields/' . $field->key;
-            $value = $this->fields[$field->key] ?? null;
+        foreach ($fields as $field) {
+            $at = $pointer . $field->key;
+            $value = $input[$field->key] ?? null;
 
             if (FieldKind::Checkbox === $field->kind) {
                 $ticked = true === $value || \in_array($value, ['1', 'on', 'true', 'yes'], true);
 
                 if ($field->required && !$ticked) {
-                    $errors[$pointer] = new Message('Please check this box.');
+                    $errors[$at] = new Message('Please check this box.');
                 }
 
                 $answers[$field->key] = $ticked;
@@ -258,24 +264,42 @@ final readonly class PlaceBooking implements Action
                 continue;
             }
 
-            $text = $this->text($this->fields, $field->key, $pointer, 1000, $field->required, $errors);
+            $text = $this->text($input, $field->key, $at, FieldKind::Textarea === $field->kind ? 4000 : 1000, $field->required, $errors);
 
-            if (FieldKind::Choice === $field->kind && null === $text && $field->required) {
-                $errors[$pointer] = new Message('Please choose one of the options.');
-            }
-
-            if (FieldKind::Choice === $field->kind && null !== $text && !\in_array($text, array_map(static fn(FieldOption $option): string => $option->value, $field->options), true)) {
-                $errors[$pointer] = new Message('Please choose one of the options.');
+            if (null === $text) {
+                if (FieldKind::Choice === $field->kind && $field->required) {
+                    $errors[$at] = new Message('Please choose one of the options.');
+                }
 
                 continue;
             }
 
-            if (null !== $text) {
-                $answers[$field->key] = $text;
+            $problem = match ($field->kind) {
+                FieldKind::Choice => \in_array($text, array_map(static fn(FieldOption $option): string => $option->value, $field->options), true) ? null : new Message('Please choose one of the options.'),
+                FieldKind::Number => 1 === preg_match('/^-?\d{1,15}(?:[.,]\d{1,6})?$/', $text) ? null : new Message('Please enter a number.'),
+                FieldKind::Date => self::isDate($text) ? null : new Message('Please enter a date.'),
+                FieldKind::Email => false !== filter_var($text, \FILTER_VALIDATE_EMAIL) ? null : new Message('Please enter an email address, e.g. name@example.com.'),
+                FieldKind::Phone => 1 === preg_match('/^[0-9 +()\/.-]{4,50}$/', $text) ? null : new Message('Please enter a phone number.'),
+                default => null,
+            };
+
+            if (null !== $problem) {
+                $errors[$at] = $problem;
+
+                continue;
             }
+
+            $answers[$field->key] = FieldKind::Number === $field->kind ? str_replace(',', '.', $text) : $text;
         }
 
         return $answers;
+    }
+
+    private static function isDate(string $text): bool
+    {
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $text);
+
+        return false !== $date && $date->format('Y-m-d') === $text;
     }
 
     /**

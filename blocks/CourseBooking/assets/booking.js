@@ -27,3 +27,18 @@ for (const form of document.querySelectorAll('form[data-events-booking]')) {
     });
   }
 }
+
+// A new number of attendees takes effect right away: the form goes to the
+// server with the button that only changes the number, so all entries
+// stay. Without JavaScript the button is there to press.
+for (const select of document.querySelectorAll('select[data-events-count]')) {
+  // Also a button outside the form that belongs to it by its attribute form.
+  const button = [...(select.form?.elements ?? [])].find((element) => element.matches('button[data-events-recount]'));
+
+  if (!(button instanceof HTMLButtonElement)) {
+    continue;
+  }
+
+  button.hidden = true;
+  select.addEventListener('change', () => select.form?.requestSubmit(button));
+}

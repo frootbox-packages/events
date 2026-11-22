@@ -29,6 +29,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  * frootbox/events/booking.place and leads back to the page (303), with a
  * message and the entries in the session; works without JavaScript. Only
  * from pages of this website (Origin). A filled-in trap field never books.
+ * The button of the number of attendees books nothing: it leads back with
+ * the new number and keeps the entries.
  */
 final readonly class BookingForm implements RequestHandlerInterface
 {
@@ -36,6 +38,11 @@ final readonly class BookingForm implements RequestHandlerInterface
 
     /** The field people do not see and bots fill in. */
     public const string TRAP = 'website';
+
+    /** The button that only changes the number of attendees, and the field with it. */
+    public const string RECOUNT = '_recount';
+
+    public const string COUNT = '_attendees';
 
     public function __construct(
         private Runner $runner,
@@ -57,6 +64,15 @@ final readonly class BookingForm implements RequestHandlerInterface
         $language = \is_string($body['_language'] ?? null) && $this->languages->has($body['_language']) ? $body['_language'] : $this->languages->default()->code;
         $back = self::back(\is_string($body['_return'] ?? null) ? $body['_return'] : null);
         $input = self::input($body);
+
+        if (isset($body[self::RECOUNT])) {
+            // A new key: the booking is a different one now.
+            unset($input['key']);
+            $this->session->flash('', [], $input);
+            $count = \is_string($body[self::COUNT] ?? null) && ctype_digit($body[self::COUNT]) ? (int) $body[self::COUNT] : 1;
+
+            return $this->redirect(self::withCount($back, max(1, min(100, $count))));
+        }
 
         if (\is_string($body[self::TRAP] ?? null) && '' !== trim($body[self::TRAP])) {
             $this->session->flash($this->translate($language, new Message('Please check your entries.')), [], $input);
@@ -104,7 +120,7 @@ final readonly class BookingForm implements RequestHandlerInterface
             'key' => \is_string($body['key'] ?? null) ? $body['key'] : '',
             'expectedGross' => is_numeric($body['expectedGross'] ?? null) ? (int) $body['expectedGross'] : 0,
             'booker' => self::strings($body['booker'] ?? null),
-            'attendees' => array_values(array_map(self::strings(...), array_filter(\is_array($body['attendees'] ?? null) ? $body['attendees'] : [], \is_array(...)))),
+            'attendees' => array_values(array_map(self::attendee(...), array_filter(\is_array($body['attendees'] ?? null) ? $body['attendees'] : [], \is_array(...)))),
             'fields' => self::strings($body['fields'] ?? null),
             'consents' => array_values(array_filter(\is_array($body['consents'] ?? null) ? $body['consents'] : [], \is_string(...))),
         ];
@@ -121,6 +137,36 @@ final readonly class BookingForm implements RequestHandlerInterface
         }
 
         return $input;
+    }
+
+    /**
+     * An attendee of the form: the names and the answers to the fields.
+     *
+     * @param array<mixed> $row
+     *
+     * @return array<string, mixed>
+     */
+    private static function attendee(array $row): array
+    {
+        $attendee = self::strings($row);
+
+        if (\is_array($row['fields'] ?? null)) {
+            $attendee['fields'] = self::strings($row['fields']);
+        }
+
+        return $attendee;
+    }
+
+    /**
+     * The path to lead back to with another number of attendees.
+     */
+    private static function withCount(string $back, int $count): string
+    {
+        [$path, $search] = [...explode('?', $back, 2), ''];
+        parse_str($search, $query);
+        $query['attendees'] = (string) $count;
+
+        return $path . '?' . http_build_query($query);
     }
 
     /**

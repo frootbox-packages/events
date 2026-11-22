@@ -98,7 +98,10 @@ final class FakeCourses implements CourseProvider, ChannelSource, AttendeeSource
         self::$channels = [new ChannelChoice('partner', 'Partner')];
     }
 
-    public static function make(string $id, string $start, int $free, BookingState $state = BookingState::Open, ?CourseRef $course = null): CourseDate
+    /**
+     * @param list<Field> $attendeeFields
+     */
+    public static function make(string $id, string $start, int $free, BookingState $state = BookingState::Open, ?CourseRef $course = null, array $attendeeFields = []): CourseDate
     {
         $startsAt = new DateTimeImmutable($start);
 
@@ -118,6 +121,7 @@ final class FakeCourses implements CourseProvider, ChannelSource, AttendeeSource
             attendeesMin: 4,
             attendeesMax: 20,
             fields: [new Field('kosten-ueber-firma', 'Kosten werden über die Firma bzw. BG abgerechnet', FieldKind::Checkbox)],
+            attendeeFields: $attendeeFields,
         );
     }
 

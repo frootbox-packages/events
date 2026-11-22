@@ -22,14 +22,17 @@ use Frootbox\Events\Courses\CourseRendering;
 use Frootbox\Events\Courses\Courses;
 use Frootbox\Events\Courses\Provider\Detail;
 use Frootbox\Events\Courses\Provider\Field;
+use Frootbox\Events\Courses\Provider\FieldKind;
 use Frootbox\Events\Courses\Provider\FieldOption;
 use Frootbox\Events\Courses\Provider\LegalText;
 
 /**
  * The booking form for the date in ?date= (decision 0351): the date with
- * price and free seats, the number of attendees (a form of its own, so
- * fields and total fit), the person who books, the attendees, the fields
- * of the date, the legal texts and the button. Never in the page cache.
+ * price and free seats, the number of attendees (a button that leads back
+ * with the new number and keeps the entries, so fields and total fit), the
+ * person who books, the attendees with the fields asked of each, the
+ * fields of the booking, the legal texts and the button. Never in the
+ * page cache.
  * A further channel as in CourseDates (decision 0360).
  */
 final readonly class CourseBooking implements BlockController
@@ -122,17 +125,36 @@ final readonly class CourseBooking implements BlockController
             'address' => $channel->requires(Detail::Address),
             'phone' => $channel->requires(Detail::Phone),
             'birth' => $channel->requires(Detail::DateOfBirth),
-            'fields' => array_map(static fn(Field $field): array => [
-                'key' => $field->key,
-                'title' => $field->title,
-                'kind' => $field->kind?->value,
-                'required' => $field->required,
-                'options' => array_map(static fn(FieldOption $option): array => ['value' => $option->value, 'title' => $option->title], $field->options),
-            ], array_values(array_filter($date->fields, static fn(Field $field): bool => null !== $field->kind))),
+            'recount' => BookingForm::RECOUNT,
+            'countName' => BookingForm::COUNT,
+            'fields' => self::fields($date->fields),
+            'attendeeFields' => self::fields($date->attendeeFields),
             'legal' => array_map(static fn(LegalText $text): array => ['key' => $text->key, 'title' => $text->title, 'url' => $text->url, 'text' => $text->text, 'required' => $text->required], $channel->legal),
             'values' => $values,
             'errors' => $flash['errors'] ?? [],
         ];
+    }
+
+    /**
+     * The fields of a kind the module knows, as the view shows them. The
+     * default fills a field until someone sent the form.
+     *
+     * @param list<Field> $fields
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function fields(array $fields): array
+    {
+        return array_map(static fn(Field $field): array => [
+            'key' => $field->key,
+            'title' => $field->title,
+            'kind' => $field->kind?->value,
+            'required' => $field->required,
+            'options' => array_map(static fn(FieldOption $option): array => ['value' => $option->value, 'title' => $option->title], $field->options),
+            'placeholder' => $field->placeholder,
+            'hint' => $field->hint,
+            'default' => FieldKind::Checkbox === $field->kind ? \in_array(strtolower($field->default ?? ''), ['1', 'true', 'yes', 'on'], true) : $field->default,
+        ], array_values(array_filter($fields, static fn(Field $field): bool => null !== $field->kind)));
     }
 
     /**

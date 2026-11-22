@@ -20,7 +20,34 @@ fields:
     {% if error %}<span class="events-field__error" id="{{ id }}-error">{{ error }}</span>{% endif %}
   </p>
 {% endmacro %}
+{# A field the date asks for, once per booking or of an attendee, by its kind. #}
+{% macro extra(item, name, key, id, value, errors) %}
+  {%- set error = errors[key] ?? null -%}
+  {%- set described = [item.hint ? id ~ '-hint' : null, error ? id ~ '-error' : null]|filter(part => part)|join(' ') -%}
+  {%- set aria -%}{% if error %} aria-invalid="true"{% endif %}{% if described %} aria-describedby="{{ described }}"{% endif %}{%- endset -%}
+  {%- set after -%}{% if item.hint %}<span class="events-field__hint" id="{{ id }}-hint">{{ item.hint }}</span>{% endif %}{% if error %}<span class="events-field__error" id="{{ id }}-error">{{ error }}</span>{% endif %}{%- endset -%}
+  {% if item.kind == 'checkbox' %}
+    <p class="events-choice events-field--wide"><label><input type="checkbox" name="{{ name }}" value="1"{% if value %} checked{% endif %}{% if item.required %} required{% endif %}{{ aria }}><span>{{ item.title }}</span></label>{{ after }}</p>
+  {% else %}
+    <p class="events-field events-field--wide">
+      <label for="{{ id }}">{{ item.title }}{% if not item.required %} <span class="events-field__optional">{{ t('(optional)') }}</span>{% endif %}</label>
+      {% if item.kind == 'choice' %}
+        <select id="{{ id }}" name="{{ name }}"{% if item.required %} required{% endif %}{{ aria }}>
+          <option value="">{{ item.placeholder ?: t('Please choose') }}</option>
+          {% for option in item.options %}<option value="{{ option.value }}"{% if value == option.value %} selected{% endif %}>{{ option.title }}</option>{% endfor %}
+        </select>
+      {% elseif item.kind == 'textarea' %}
+        <textarea id="{{ id }}" name="{{ name }}" rows="3" maxlength="4000"{% if item.placeholder %} placeholder="{{ item.placeholder }}"{% endif %}{% if item.required %} required{% endif %}{{ aria }}>{{ value }}</textarea>
+      {% else %}
+        <input id="{{ id }}" name="{{ name }}" type="{{ {number: 'text', date: 'date', email: 'email', phone: 'tel'}[item.kind] ?? 'text' }}" value="{{ value }}"{% if item.kind == 'number' %} inputmode="decimal"{% endif %}{% if item.kind != 'date' %} maxlength="1000"{% endif %}{% if item.placeholder %} placeholder="{{ item.placeholder }}"{% endif %}{% if item.required %} required{% endif %}{{ aria }}>
+      {% endif %}
+      {{ after }}
+    </p>
+  {% endif %}
+{% endmacro %}
 {% set booker = values.booker ?? {} %}
+{# Until the form was sent once, fields start with their default. #}
+{% set sent = values.booker is defined %}
 <div class="events-booking">
   {{ heading('title', 0, {class: 'events-booking__title'}) }}
   {% if flash and flash.message %}<p class="events-flash{% if flash.success %} events-flash--success{% endif %}" role="{{ flash.success ? 'status' : 'alert' }}">{{ flash.message }}</p>{% endif %}
@@ -53,18 +80,18 @@ fields:
     {% if state == 'closed' %}
       <p class="events-hint">{{ date.state == 'soldOut' ? t('This date is sold out.') : t('This date cannot be booked at the moment.') }}</p>
     {% elseif state == 'ready' %}
-      {% if counts %}
-        <form class="events-booking__count" method="get" action="{{ page }}">
-          <input type="hidden" name="date" value="{{ date.id }}">
-          <p class="events-field">
-            <label for="events-booking-attendees">{{ t('Number of attendees') }}</label>
-            <select id="events-booking-attendees" name="attendees">{% for number in counts %}<option value="{{ number }}"{% if number == count %} selected{% endif %}>{{ number }}</option>{% endfor %}</select>
-          </p>
-          <p><button class="events-button events-button--secondary" type="submit">{{ t('Apply') }}</button></p>
-        </form>
-      {% endif %}
       <form class="events-booking__form" method="post" action="/_events/booking" data-events-booking>
         {% for name, value in hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+        {% if counts %}
+          {# Leads back with the new number and keeps all entries; a script sends it on change. #}
+          <div class="events-booking__count">
+            <p class="events-field">
+              <label for="events-booking-attendees">{{ t('Number of attendees') }}</label>
+              <select id="events-booking-attendees" name="{{ countName }}" data-events-count>{% for number in counts %}<option value="{{ number }}"{% if number == count %} selected{% endif %}>{{ number }}</option>{% endfor %}</select>
+            </p>
+            <p><button class="events-button events-button--secondary" type="submit" name="{{ recount }}" value="1" formnovalidate data-events-recount>{{ t('Apply') }}</button></p>
+          </div>
+        {% endif %}
         <fieldset class="events-booking__group">
           <legend>{{ t('Your details') }}</legend>
           {# Pairs that belong together share a line and wrap on narrow screens. #}
@@ -105,29 +132,17 @@ fields:
             {{ _self.input('attendees[' ~ index ~ '][firstName]', t('First name'), values, errors, {key: 'attendees/' ~ index ~ '/firstName', value: (attendee.firstName ?? '') ?: (index == 0 ? booker.firstName ?? '' : ''), max: 100, required: true}) }}
             {{ _self.input('attendees[' ~ index ~ '][lastName]', t('Last name'), values, errors, {key: 'attendees/' ~ index ~ '/lastName', value: (attendee.lastName ?? '') ?: (index == 0 ? booker.lastName ?? '' : ''), max: 100, required: true}) }}
             {{ _self.input('attendees[' ~ index ~ '][dateOfBirth]', t('Date of birth'), values, errors, {key: 'attendees/' ~ index ~ '/dateOfBirth', value: attendee.dateOfBirth ?? '', type: 'date', required: birth}) }}
+            {% for item in attendeeFields %}
+              {{ _self.extra(item, 'attendees[' ~ index ~ '][fields][' ~ item.key ~ ']', 'attendees/' ~ index ~ '/fields/' ~ item.key, 'events-booking-attendee-' ~ index ~ '-' ~ loop.index, values.attendees[index] is defined ? (attendee.fields[item.key] ?? '') : item.default, errors) }}
+            {% endfor %}
+            {% if errors['attendees/' ~ index ~ '/fields'] ?? false %}<p class="events-field__error events-field--wide">{{ errors['attendees/' ~ index ~ '/fields'] }}</p>{% endif %}
           </fieldset>
         {% endfor %}
         {% if fields %}
           <fieldset class="events-booking__group">
             <legend>{{ t('Further details') }}</legend>
             {% for item in fields %}
-              {% set id = 'events-booking-field-' ~ loop.index %}
-              {% set error = errors['fields/' ~ item.key] ?? null %}
-              {% set value = values.fields[item.key] ?? '' %}
-              {% if item.kind == 'checkbox' %}
-                <p class="events-choice events-field--wide"><label><input type="checkbox" name="fields[{{ item.key }}]" value="1"{% if value %} checked{% endif %}{% if item.required %} required{% endif %}{% if error %} aria-invalid="true" aria-describedby="{{ id }}-error"{% endif %}><span>{{ item.title }}</span></label>{% if error %}<span class="events-field__error" id="{{ id }}-error">{{ error }}</span>{% endif %}</p>
-              {% elseif item.kind == 'choice' %}
-                <p class="events-field events-field--wide">
-                  <label for="{{ id }}">{{ item.title }}{% if not item.required %} <span class="events-field__optional">{{ t('(optional)') }}</span>{% endif %}</label>
-                  <select id="{{ id }}" name="fields[{{ item.key }}]"{% if item.required %} required{% endif %}{% if error %} aria-invalid="true" aria-describedby="{{ id }}-error"{% endif %}>
-                    <option value="">{{ t('Please choose') }}</option>
-                    {% for option in item.options %}<option value="{{ option.value }}"{% if value == option.value %} selected{% endif %}>{{ option.title }}</option>{% endfor %}
-                  </select>
-                  {% if error %}<span class="events-field__error" id="{{ id }}-error">{{ error }}</span>{% endif %}
-                </p>
-              {% else %}
-                {{ _self.input('fields[' ~ item.key ~ ']', item.title, values, errors, {key: 'fields/' ~ item.key, value: value, max: 1000, required: item.required, wide: true}) }}
-              {% endif %}
+              {{ _self.extra(item, 'fields[' ~ item.key ~ ']', 'fields/' ~ item.key, 'events-booking-field-' ~ loop.index, sent ? (values.fields[item.key] ?? '') : item.default, errors) }}
             {% endfor %}
           </fieldset>
         {% endif %}

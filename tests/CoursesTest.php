@@ -23,6 +23,9 @@ use Frootbox\Events\Courses\PlaceBooking;
 use Frootbox\Events\Courses\Provider\BookingState;
 use Frootbox\Events\Courses\Provider\CourseRef;
 use Frootbox\Events\Courses\Provider\CoursesUnavailable;
+use Frootbox\Events\Courses\Provider\Field;
+use Frootbox\Events\Courses\Provider\FieldKind;
+use Frootbox\Events\Courses\Provider\FieldOption;
 use Frootbox\Events\Courses\Provider\Salutation;
 use Frootbox\Events\Courses\Provider\TotalChanged;
 use Frootbox\Events\Tests\Support\FakeCourses;
@@ -184,6 +187,68 @@ final class CoursesTest extends CoursesTestCase
         self::assertMatchesRegularExpression('~name="attendees\[0\]\[lastName\]" type="text" value="Weber"[^>]*required~', $html);
     }
 
+    public function testEveryAttendeeAnswersTheFieldsAskedOfEach(): void
+    {
+        FakeCourses::$dates['10'] = FakeCourses::make('10', '+10 days 09:00', 2, attendeeFields: [
+            new Field('fahrschule', 'Fahrschule', FieldKind::Text, true, placeholder: 'z. B. Fahrschule Muster', hint: 'Für die Bescheinigung'),
+            new Field('klasse', 'Klasse', FieldKind::Choice, options: [new FieldOption('B', 'B'), new FieldOption('A', 'A')], default: 'B'),
+            new Field('besucht', 'Kurs schon einmal besucht', FieldKind::Checkbox),
+        ]);
+
+        $form = $this->visit('/anmeldung?date=10&attendees=2');
+        self::assertStringContainsString('name="attendees[1][fields][fahrschule]"', $form);
+        self::assertStringContainsString('placeholder="z. B. Fahrschule Muster"', $form);
+        self::assertMatchesRegularExpression('~<span class="events-field__hint" id="events-booking-attendee-0-1-hint">Für die Bescheinigung</span>~', $form);
+        self::assertStringContainsString('<option value="B" selected>B</option>', $form, 'The default until the form was sent.');
+
+        $attendees = [
+            ['firstName' => '', 'lastName' => '', 'dateOfBirth' => '1985-02-14', 'fields' => ['fahrschule' => 'Fahrschule Muster', 'klasse' => 'A', 'besucht' => '1']],
+            ['firstName' => 'Mia', 'lastName' => 'Weber', 'dateOfBirth' => '2008-05-01', 'fields' => ['fahrschule' => '', 'klasse' => 'C']],
+        ];
+        $this->browse('/_events/booking', $this->post($form, attendees: $attendees));
+        $html = $this->visit('/anmeldung?date=10&attendees=2');
+        self::assertSame([], FakeCourses::bookings());
+        self::assertMatchesRegularExpression('~name="attendees\[1\]\[fields\]\[fahrschule\]"[^>]*aria-invalid="true"~', $html, 'Required of every attendee.');
+        self::assertStringContainsString('Bitte wähle eine der Möglichkeiten.', $html);
+        self::assertStringContainsString('value="Fahrschule Muster"', $html, 'The answers stay.');
+        self::assertStringNotContainsString('<option value="B" selected>', $html, 'No default once sent.');
+
+        $attendees[1]['fields'] = ['fahrschule' => 'Fahrschule Muster', 'klasse' => 'B'];
+        $this->browse('/_events/booking', $this->post($this->visit('/anmeldung?date=10&attendees=2'), attendees: $attendees));
+        self::assertCount(1, FakeCourses::bookings());
+        [$request] = FakeCourses::bookings()[0];
+        self::assertSame(['fahrschule' => 'Fahrschule Muster', 'klasse' => 'A', 'besucht' => true], $request->attendees[0]->fields);
+        self::assertSame(['fahrschule' => 'Fahrschule Muster', 'klasse' => 'B', 'besucht' => false], $request->attendees[1]->fields);
+    }
+
+    public function testARequiredFieldOfAnUnknownKindMakesTheDateNotBookable(): void
+    {
+        FakeCourses::$dates['10'] = FakeCourses::make('10', '+10 days 09:00', 2, attendeeFields: [new Field('fahrschule', 'Unterschrift', null, true)]);
+
+        self::assertStringContainsString('Für diesen Termin ist gerade keine Anmeldung möglich.', $this->visit('/anmeldung?date=10'));
+    }
+
+    public function testANewNumberOfAttendeesKeepsTheEntriesAndBooksNothing(): void
+    {
+        $form = $this->visit('/anmeldung?date=10');
+        self::assertStringContainsString('name="_attendees"', $form);
+        self::assertStringContainsString('name="_recount"', $form);
+
+        $post = $this->post($form, ['email' => 'anna'], [['firstName' => 'Lena', 'lastName' => 'Weber', 'dateOfBirth' => '1990-01-01']]);
+        $response = $this->browse('/_events/booking', [...$post, '_recount' => '1', '_attendees' => '2']);
+
+        self::assertSame('/anmeldung?date=10&attendees=2', $response->getHeaderLine('Location'));
+        self::assertSame([], FakeCourses::bookings());
+        $html = $this->visit('/anmeldung?date=10&attendees=2');
+        self::assertStringContainsString('Teilnehmer 2', $html);
+        self::assertStringContainsString('Gebühr: <strong>80,00', $html);
+        self::assertStringContainsString('value="Lena"', $html, 'The entries stay.');
+        self::assertStringContainsString('value="Kreuzweg"', $html);
+        self::assertStringNotContainsString('Bitte prüfe Deine Angaben.', $html, 'No errors for entries not sent to book.');
+        self::assertIsString($post['key']);
+        self::assertStringNotContainsString($post['key'], $html, 'A new key: it is another booking now.');
+    }
+
     public function testMoreAttendeesThanFreeSeatsOrAnOldPriceBookNothing(): void
     {
         $form = $this->visit('/anmeldung?date=10&attendees=2');
@@ -270,7 +335,7 @@ final class CoursesTest extends CoursesTestCase
      * The fields of the booking form as a browser sends them, filled in.
      *
      * @param array<string, string>            $booker    entries that replace those of Anna Weber
-     * @param list<array<string, string>>|null $attendees null: Anna takes part herself
+     * @param list<array<string, mixed>>|null  $attendees null: Anna takes part herself
      * @param list<string>                     $consents
      *
      * @return array<string, mixed>

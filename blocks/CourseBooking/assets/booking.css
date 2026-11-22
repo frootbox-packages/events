@@ -16,6 +16,8 @@
   .events-booking__facts dd + dt { margin-block-start: var(--space-2xs, 0.25rem); }
 }
 .events-booking__count { display: flex; flex-wrap: wrap; gap: var(--space-xs, 0.5rem); align-items: end; }
+/* The script takes over the button of the number of attendees. */
+.events-booking [data-events-recount][hidden] { display: none; }
 .events-booking__form { display: flex; flex-direction: column; gap: var(--space-m, 1.5rem); }
 .events-booking__group {
   display: grid;
@@ -33,7 +35,7 @@
 .events-booking__row > .events-field--large { flex: 3 1 10rem; }
 .events-booking__row > .events-field--narrow { flex: 1 1 10rem; }
 .events-booking__row > .events-field--small { flex: 1 1 4.5rem; }
-.events-booking__hint { color: var(--color-muted, #57534e); font-size: var(--size-s, 0.875rem); }
+.events-booking__hint, .events-field__hint { color: var(--color-muted, #57534e); font-size: var(--size-s, 0.875rem); }
 .events-field { display: flex; flex-direction: column; gap: var(--space-3xs, 0.125rem); }
 .events-field input, .events-field select, .events-field textarea {
   inline-size: 100%;

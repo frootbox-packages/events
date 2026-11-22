@@ -18,7 +18,8 @@ final readonly class CourseDate
 {
     /**
      * @param int|null    $priceGross gross per attendee in cents, null without a price
-     * @param list<Field> $fields
+     * @param list<Field> $fields         asked once per booking
+     * @param list<Field> $attendeeFields asked of every attendee
      */
     public function __construct(
         public string $id,
@@ -39,6 +40,7 @@ final readonly class CourseDate
         public ?DateTimeImmutable $bookingFrom = null,
         public ?DateTimeImmutable $bookingTo = null,
         public array $fields = [],
+        public array $attendeeFields = [],
     ) {}
 
     /**
@@ -49,7 +51,7 @@ final readonly class CourseDate
     {
         return BookingState::Open === $this->state
             && $this->seats->fit($attendees)
-            && [] === array_filter($this->fields, static fn(Field $field): bool => $field->required && null === $field->kind);
+            && [] === array_filter([...$this->fields, ...$this->attendeeFields], static fn(Field $field): bool => $field->required && null === $field->kind);
     }
 
     /**
