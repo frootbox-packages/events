@@ -15,8 +15,6 @@ use Frootbox\Core\Extension\Extensions;
 use Frootbox\Core\User\CreateRole;
 use Frootbox\Events\Backend\EventHandler;
 use Frootbox\Events\Backend\EventsHandler;
-use Frootbox\Events\Event\Events;
-use Frootbox\Events\Event\EventTranslations;
 use Frootbox\Events\EventsExtension;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -25,11 +23,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 #[CoversClass(EventsExtension::class)]
 final class BackendTest extends BackendTestCase
 {
-    protected function tables(): array
-    {
-        return [EventTranslations::TABLE, Events::TABLE, 'frootbox_events_event_categories', 'frootbox_events_categories'];
-    }
-
     protected function extensions(): Extensions
     {
         $events = ExtensionPackage::fromManifest('frootbox/events', (string) realpath(EventsTestCase::ROOT), psr4: ['Frootbox\Events\\' => ['src/'], 'Frootbox\Events\Migrations\\' => ['migrations/']]);

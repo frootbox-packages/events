@@ -23,7 +23,6 @@ use Frootbox\Core\Tests\Support\NotesTestCase;
 use Frootbox\Events\Event\CreateEvent;
 use Frootbox\Events\Event\Events;
 use Frootbox\Events\Event\EventStore;
-use Frootbox\Events\Event\EventTranslations;
 use Frootbox\Events\Event\PublishEvents;
 use Nyholm\Psr7\ServerRequest;
 use Psr\Http\Message\ResponseInterface;
@@ -35,10 +34,6 @@ abstract class EventsTestCase extends NotesTestCase
 {
     public const string ROOT = __DIR__ . '/..';
 
-    protected function tables(): array
-    {
-        return [EventTranslations::TABLE, Events::TABLE, 'frootbox_events_event_categories', 'frootbox_events_categories'];
-    }
 
     protected function environment(): Environment
     {
